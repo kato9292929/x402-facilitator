@@ -11,7 +11,7 @@ const URL_ = "https://seller.test/api/series";
 const TX = `0x${"ab".repeat(32)}`;
 const KEY = Buffer.alloc(32, 7);
 const env = { NEAR_INTENTS_TOKEN_KEY: `k1:${KEY.toString("base64url")}`, FACILITATOR_PAY_TO: SELLER } as any;
-const setup = nearIntentsSetup(env)!;
+const setup = (await nearIntentsSetup(memoryStore(), env))!;
 
 const requirements = () =>
   ({
@@ -164,6 +164,14 @@ describe("quote", () => {
   });
 });
 
+it("makes one key and keeps it when none is given", async () => {
+  const store = memoryStore();
+  const only = { FACILITATOR_PAY_TO: SELLER } as any;
+  const [a, b] = await Promise.all([nearIntentsSetup(store, only), nearIntentsSetup(store, only)]);
+  expect(a!.keys[0].key).toHaveLength(32);
+  expect(b!.keys).toEqual(a!.keys);
+});
+
 describe("settlement", () => {
   it("settles once after delivery, without the token in the receipt", async () => {
     const w = world({ status: ["PENDING_DEPOSIT", "PROCESSING", "SUCCESS"] });
@@ -242,12 +250,13 @@ describe("settlement", () => {
 describe("HTTP", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("works without the Solana key, and is off without its own", async () => {
+  it("works without the Solana key, and is off without a recipient", async () => {
     vi.stubEnv("SOLANA_FACILITATOR_KEY", "");
     vi.stubEnv("NEAR_INTENTS_TOKEN_KEY", "");
+    vi.stubEnv("FACILITATOR_PAY_TO", "");
     const get = () => handleFacilitator(new Request("https://f.test/supported"), "supported");
     expect((await get()).status).toBe(503);
-    vi.stubEnv("NEAR_INTENTS_TOKEN_KEY", env.NEAR_INTENTS_TOKEN_KEY);
+    vi.stubEnv("FACILITATOR_PAY_TO", SELLER);
     const s = (await (await get()).json()) as any;
     expect(s.kinds).toEqual([
       {
