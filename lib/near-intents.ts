@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Store } from "./store";
 
 /**
@@ -55,9 +55,11 @@ export interface NearIntentsDeps {
   windowMs?: number;
 }
 
-/** null when NEAR Intents is not set up here (then it is neither advertised nor served). */
-export function nearIntentsSetup(env: NodeJS.ProcessEnv = process.env): NearIntentsSetup | null {
-  const keys = (env.NEAR_INTENTS_TOKEN_KEY ?? "")
+const KEY_NAME = "ni:key";
+const KEY_TTL_S = 10 * 365 * 24 * 3600;
+
+function parseKeys(value: string): NearIntentsSetup["keys"] {
+  const keys = value
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
@@ -65,11 +67,30 @@ export function nearIntentsSetup(env: NodeJS.ProcessEnv = process.env): NearInte
       const i = s.indexOf(":");
       return { id: s.slice(0, i), key: Buffer.from(s.slice(i + 1), "base64url") };
     });
-  if (!keys.length) return null;
   if (keys.some((k) => !/^[A-Za-z0-9_-]+$/.test(k.id) || k.key.length < 32)) {
     throw new Error("NEAR_INTENTS_TOKEN_KEY must be <key id>:<at least 32 bytes in base64url>, comma-separated.");
   }
+  return keys;
+}
+
+/** The key made on first use and kept in the store, shared by every instance. */
+async function storedKey(store: Store): Promise<string> {
+  const have = await store.get<string>(KEY_NAME);
+  if (have) return have;
+  await store.setIfAbsent(KEY_NAME, `s${randomBytes(4).toString("hex")}:${randomBytes(32).toString("base64url")}`, KEY_TTL_S);
+  const key = await store.get<string>(KEY_NAME);
+  if (!key) throw new Error("The NEAR Intents token key could not be stored.");
+  return key;
+}
+
+/**
+ * null when no recipient is listed (then NEAR Intents is neither advertised nor served). The token key is
+ * NEAR_INTENTS_TOKEN_KEY, or without it one this server makes and keeps in its store.
+ */
+export async function nearIntentsSetup(store: Store, env: NodeJS.ProcessEnv = process.env): Promise<NearIntentsSetup | null> {
   const recipients = new Set((env.FACILITATOR_PAY_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean));
+  if (!recipients.size) return null;
+  const keys = parseKeys(env.NEAR_INTENTS_TOKEN_KEY?.trim() || (await storedKey(store)));
   return { keys, recipients, rpcs: env.ARBITRUM_RPC_URL ? [env.ARBITRUM_RPC_URL, ...RPCS] : RPCS, apiKey: env.ONECLICK_API_KEY || undefined };
 }
 
