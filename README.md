@@ -39,7 +39,7 @@ Only destination recipients in `FACILITATOR_PAY_TO` are served, at most 30 quote
 | Name | Meaning |
 | - | - |
 | `SOLANA_FACILITATOR_KEY` | The fee payer's secret key (base58, or a JSON array of 64 bytes). Keep a small SOL balance in this wallet. |
-| `FACILITATOR_PAY_TO` | Comma-separated `payTo` addresses this facilitator serves. Requirements for other addresses are refused. NEAR Intents is offered when it is set (and Redis is). |
+| `FACILITATOR_PAY_TO` | Comma-separated `payTo` addresses this facilitator serves. Requirements for other addresses are refused. For NEAR Intents it defaults to JIN's address, and an empty value turns NEAR Intents off; Redis is needed too. |
 | `FACILITATOR_DAILY_MAX` | Settlements per day that may cost the fee payer SOL (default 200). Settles refused before sending are not counted. |
 | `NEAR_INTENTS_TOKEN_KEY` | Optional. The NEAR Intents token key, `<key id>:<32 random bytes in base64url>`; several separated by commas, the first one signs new tokens. Keep an old key for 26 hours after replacing it. Without it, the server makes a key on first use and keeps it in Redis. |
 | `ARBITRUM_RPC_URL` | Optional Arbitrum RPC endpoint, tried before the public ones. |

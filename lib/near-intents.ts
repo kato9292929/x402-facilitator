@@ -7,7 +7,7 @@ import type { Store } from "./store";
  * The buyer sends USDC on Arbitrum to a single-use 1Click deposit address, and 1Click delivers an exact amount of
  * USDC on Solana to the seller. This facilitator sends no transaction and holds no funds: it asks 1Click for the
  * quote, signs the quote's terms (operationToken), and at settlement reads the deposit on Arbitrum and the delivery
- * from 1Click. Only recipients listed in FACILITATOR_PAY_TO are served, as for Solana `exact`.
+ * from 1Click. Only recipients listed in FACILITATOR_PAY_TO (default: JIN) are served.
  */
 
 export const ARBITRUM = "eip155:42161";
@@ -83,12 +83,15 @@ async function storedKey(store: Store): Promise<string> {
   return key;
 }
 
+/** Served when FACILITATOR_PAY_TO is not set: JIN's public payTo (the same address its Solana payments go to). */
+const DEFAULT_PAY_TO = "4s8XQC2WzRfgH8Xiep7ybnCW11VKRCMwxQF6jknx3VPf";
+
 /**
- * null when no recipient is listed (then NEAR Intents is neither advertised nor served). The token key is
+ * null when FACILITATOR_PAY_TO is set but empty (then NEAR Intents is neither advertised nor served). The token key is
  * NEAR_INTENTS_TOKEN_KEY, or without it one this server makes and keeps in its store.
  */
 export async function nearIntentsSetup(store: Store, env: NodeJS.ProcessEnv = process.env): Promise<NearIntentsSetup | null> {
-  const recipients = new Set((env.FACILITATOR_PAY_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean));
+  const recipients = new Set((env.FACILITATOR_PAY_TO ?? DEFAULT_PAY_TO).split(",").map((s) => s.trim()).filter(Boolean));
   if (!recipients.size) return null;
   const keys = parseKeys(env.NEAR_INTENTS_TOKEN_KEY?.trim() || (await storedKey(store)));
   return { keys, recipients, rpcs: env.ARBITRUM_RPC_URL ? [env.ARBITRUM_RPC_URL, ...RPCS] : RPCS, apiKey: env.ONECLICK_API_KEY || undefined };

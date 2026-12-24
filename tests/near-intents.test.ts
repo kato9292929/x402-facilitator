@@ -172,6 +172,11 @@ it("makes one key and keeps it when none is given", async () => {
   expect(b!.keys).toEqual(a!.keys);
 });
 
+it("serves JIN's address when no recipient is set, and none when it is empty", async () => {
+  expect([...(await nearIntentsSetup(memoryStore(), {} as any))!.recipients]).toEqual(["4s8XQC2WzRfgH8Xiep7ybnCW11VKRCMwxQF6jknx3VPf"]);
+  expect(await nearIntentsSetup(memoryStore(), { FACILITATOR_PAY_TO: "" } as any)).toBeNull();
+});
+
 describe("settlement", () => {
   it("settles once after delivery, without the token in the receipt", async () => {
     const w = world({ status: ["PENDING_DEPOSIT", "PROCESSING", "SUCCESS"] });

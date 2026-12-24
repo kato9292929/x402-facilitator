@@ -33,7 +33,7 @@ export async function handleFacilitator(req: Request, action: string): Promise<R
       if (action === "verify") return json({ isValid: false, invalidReason: "verify_not_used_for_near_intents", payer: "" });
       const store = await getStore();
       const near = await nearIntentsSetup(store);
-      if (!near) return json({ error: "NEAR Intents is not set up (FACILITATOR_PAY_TO is missing)." }, 503);
+      if (!near) return json({ error: "NEAR Intents is not set up (FACILITATOR_PAY_TO is empty)." }, 503);
       return json(await settleNearIntents(near, body.paymentPayload, body.paymentRequirements, { store }));
     }
     const setup = await getFacilitator();
